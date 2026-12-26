@@ -1,0 +1,22 @@
+# Reference component from course PDF (Admin_Dapr_SQS.pdf):
+# Demonstrates Dapr's technological abstraction — replacing local RabbitMQ with AWS SQS
+# requires ONLY swapping this YAML component with ZERO changes to microservice code!
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: crm-pubsub
+  namespace: crm
+spec:
+  type: pubsub.aws.snssqs
+  version: v1
+  metadata:
+    - name: accessKey
+      value: "<AWS_ACCESS_KEY>"
+    - name: secretKey
+      value: "<AWS_SECRET_KEY>"
+    - name: region
+      value: "us-east-1"
+    - name: messageRetentionPeriod
+      value: "1209600"
+    - name: delaySeconds
+      value: "0"

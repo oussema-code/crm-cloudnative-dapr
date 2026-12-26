@@ -1,0 +1,22 @@
+# Dapr State Store Component backed by local Redis
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: crm-statestore
+  namespace: crm
+spec:
+  type: state.redis
+  version: v1
+  metadata:
+    - name: redisHost
+      value: "redis.crm.svc.cluster.local:6379"
+    - name: redisPassword
+      secretKeyRef:
+        name: crm-infra-secrets
+        key: redis-password
+    - name: keyPrefix
+      value: "none"
+    - name: actorStateStore
+      value: "false"
+auth:
+  secretStore: kubernetes

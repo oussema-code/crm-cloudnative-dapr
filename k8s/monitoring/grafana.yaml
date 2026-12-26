@@ -1,0 +1,230 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-datasources
+  namespace: monitoring
+data:
+  prometheus.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        uid: prometheus
+        access: proxy
+        url: http://prometheus.monitoring.svc.cluster.local:9090
+        isDefault: true
+        editable: true
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboard-provider
+  namespace: monitoring
+data:
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: 'CRM Supervision'
+        orgId: 1
+        folder: 'Cloud-Native CRM'
+        type: file
+        disableDeletion: false
+        updateIntervalSeconds: 15
+        options:
+          path: /var/lib/grafana/dashboards
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-crm-dashboard
+  namespace: monitoring
+data:
+  crm-supervision.json: |
+    {
+      "id": null,
+      "uid": "crm-cloudnative-supervision",
+      "title": "Cloud-Native CRM — Technical Supervision, QoE & Reliability (MTTF/MTBF/MTTR)",
+      "tags": ["crm", "dapr", "kubernetes", "supervision"],
+      "timezone": "browser",
+      "schemaVersion": 39,
+      "version": 1,
+      "refresh": "5s",
+      "panels": [
+        {
+          "id": 1,
+          "type": "stat",
+          "title": "Active CRM Pods (Technical)",
+          "gridPos": { "x": 0, "y": 0, "w": 4, "h": 4 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "sum(up{job=\"crm-microservices\"})", "refId": "A" }],
+          "fieldConfig": { "defaults": { "unit": "short", "color": { "mode": "thresholds" }, "thresholds": { "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 4 }] } } }
+        },
+        {
+          "id": 2,
+          "type": "stat",
+          "title": "MTTF (seconds)",
+          "gridPos": { "x": 4, "y": 0, "w": 5, "h": 4 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "max(crm_reliability_mttf_seconds)", "refId": "A" }],
+          "fieldConfig": { "defaults": { "unit": "s", "decimals": 2 } }
+        },
+        {
+          "id": 3,
+          "type": "stat",
+          "title": "MTBF (seconds)",
+          "gridPos": { "x": 9, "y": 0, "w": 5, "h": 4 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "max(crm_reliability_mtbf_seconds)", "refId": "A" }],
+          "fieldConfig": { "defaults": { "unit": "s", "decimals": 2 } }
+        },
+        {
+          "id": 4,
+          "type": "stat",
+          "title": "MTTR (seconds)",
+          "gridPos": { "x": 14, "y": 0, "w": 5, "h": 4 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "max(crm_reliability_mttr_seconds)", "refId": "A" }],
+          "fieldConfig": { "defaults": { "unit": "s", "decimals": 2, "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 15 }, { "color": "red", "value": 30 }] } } }
+        },
+        {
+          "id": 5,
+          "type": "stat",
+          "title": "Availability (%)",
+          "gridPos": { "x": 19, "y": 0, "w": 5, "h": 4 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "max(crm_reliability_availability_percent)", "refId": "A" }],
+          "fieldConfig": { "defaults": { "unit": "percent", "decimals": 2, "thresholds": { "steps": [{ "color": "red", "value": null }, { "color": "orange", "value": 95 }, { "color": "green", "value": 99 }] } } }
+        },
+        {
+          "id": 6,
+          "type": "timeseries",
+          "title": "HTTP Requests / sec by Microservice & Status (Technical Supervision)",
+          "gridPos": { "x": 0, "y": 4, "w": 12, "h": 7 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "sum(rate(crm_http_requests_total[1m])) by (service, status)", "legendFormat": "{{service}} [{{status}}]", "refId": "A" }]
+        },
+        {
+          "id": 7,
+          "type": "timeseries",
+          "title": "User-Experience (QoE) Latency p95 by Microservice",
+          "gridPos": { "x": 12, "y": 4, "w": 12, "h": 7 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "histogram_quantile(0.95, sum(rate(crm_http_request_duration_seconds_bucket[2m])) by (le, service))", "legendFormat": "p95 {{service}}", "refId": "A" }],
+          "fieldConfig": { "defaults": { "unit": "s" } }
+        },
+        {
+          "id": 8,
+          "type": "timeseries",
+          "title": "Zoom Dapr: Sync vs Async Calls & Errors",
+          "gridPos": { "x": 0, "y": 11, "w": 12, "h": 7 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "sum(rate(crm_dapr_calls_total[1m])) by (mode, target, status)", "legendFormat": "{{mode}} -> {{target}} ({{status}})", "refId": "A" }]
+        },
+        {
+          "id": 9,
+          "type": "timeseries",
+          "title": "Zoom Dapr: Sync vs Async Latency (p95)",
+          "gridPos": { "x": 12, "y": 11, "w": 12, "h": 7 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "histogram_quantile(0.95, sum(rate(crm_dapr_call_duration_seconds_bucket[2m])) by (le, mode, target))", "legendFormat": "{{mode}} -> {{target}}", "refId": "A" }],
+          "fieldConfig": { "defaults": { "unit": "s" } }
+        },
+        {
+          "id": 10,
+          "type": "timeseries",
+          "title": "Active Versions Running (Rolling / Canary / Blue-Green)",
+          "gridPos": { "x": 0, "y": 18, "w": 12, "h": 6 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "sum(crm_service_info) by (service, version)", "legendFormat": "{{service}} ({{version}})", "refId": "A" }]
+        },
+        {
+          "id": 11,
+          "type": "timeseries",
+          "title": "Notifications Delivered (Async Pub/Sub vs Sync Invoke)",
+          "gridPos": { "x": 12, "y": 18, "w": 12, "h": 6 },
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "targets": [{ "expr": "sum(crm_notifications_delivered_total) by (mode)", "legendFormat": "{{mode}}", "refId": "A" }]
+        }
+      ]
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+  namespace: monitoring
+  labels:
+    app: grafana
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: grafana
+  template:
+    metadata:
+      labels:
+        app: grafana
+    spec:
+      containers:
+        - name: grafana
+          image: grafana/grafana:11.2.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: GF_SECURITY_ADMIN_USER
+              value: "admin"
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              value: "admin"
+            - name: GF_AUTH_ANONYMOUS_ENABLED
+              value: "true"
+            - name: GF_AUTH_ANONYMOUS_ORG_ROLE
+              value: "Viewer"
+            - name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH
+              value: "/var/lib/grafana/dashboards/crm-supervision.json"
+          ports:
+            - containerPort: 3000
+              name: http
+          volumeMounts:
+            - name: datasources
+              mountPath: /etc/grafana/provisioning/datasources
+            - name: dashboard-provider
+              mountPath: /etc/grafana/provisioning/dashboards
+            - name: dashboard-json
+              mountPath: /var/lib/grafana/dashboards
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "300m"
+              memory: "384Mi"
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 5
+      volumes:
+        - name: datasources
+          configMap:
+            name: grafana-datasources
+        - name: dashboard-provider
+          configMap:
+            name: grafana-dashboard-provider
+        - name: dashboard-json
+          configMap:
+            name: grafana-crm-dashboard
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+  namespace: monitoring
+spec:
+  type: NodePort
+  selector:
+    app: grafana
+  ports:
+    - name: http
+      port: 3000
+      targetPort: 3000
+      nodePort: 30030

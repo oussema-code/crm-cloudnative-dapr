@@ -1,0 +1,17 @@
+# Dapr global configuration: mTLS + Zipkin distributed tracing + Prometheus metrics
+apiVersion: dapr.io/v1alpha1
+kind: Configuration
+metadata:
+  name: crm-dapr-config
+  namespace: crm
+spec:
+  tracing:
+    samplingRate: "1"
+    zipkin:
+      endpointAddress: "http://zipkin.monitoring.svc.cluster.local:9411/api/v2/spans"
+  metric:
+    enabled: true
+  mtls:
+    enabled: true
+    allowedClockSkew: 15m
+    workloadCertTTL: 24h

@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cloud-Native Microservices CRM (Kubernetes + Dapr)</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #f8fafc; --muted: #94a3b8; --blue: #38bdf8; --green: #22c55e; --red: #ef4444; --amber: #f59e0b; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 20px; }
+    .container { max-width: 1250px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 20px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 18px; }
+    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-weight: 700; font-size: 12px; }
+    .badge-v1 { background: #0369a1; color: #e0f2fe; }
+    .badge-v2 { background: #15803d; color: #dcfce7; }
+    .badge-up { background: rgba(34,197,94,0.2); color: #4ade80; border: 1px solid #22c55e; }
+    .badge-down { background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid #ef4444; }
+    .links a { color: var(--blue); text-decoration: none; margin-left: 14px; font-size: 13px; font-weight: 600; }
+    .links a:hover { text-decoration: underline; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    h2 { margin: 0 0 12px 0; font-size: 16px; color: var(--blue); }
+    label { display: block; font-size: 12px; color: var(--muted); margin-top: 8px; }
+    input, select { width: 100%; padding: 8px 10px; margin-top: 4px; background: #0f172a; border: 1px solid var(--border); border-radius: 8px; color: var(--text); }
+    button { margin-top: 12px; padding: 9px 14px; background: #2563eb; color: white; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    button:hover { background: #1d4ed8; }
+    .status-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .svc-pill { background: #0f172a; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+    .item { background: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-top: 8px; font-size: 13px; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .alert { padding: 10px 12px; border-radius: 8px; margin-top: 10px; font-size: 13px; display: none; }
+    .alert-ok { background: rgba(34,197,94,0.15); border: 1px solid var(--green); color: #86efac; }
+    .alert-err { background: rgba(239,68,68,0.15); border: 1px solid var(--red); color: #fca5a5; }
+    .metrics-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .metric-box { background: #0f172a; border: 1px solid var(--border); border-radius: 10px; padding: 12px; text-align: center; }
+    .metric-val { font-size: 20px; font-weight: 700; color: var(--blue); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <strong style="font-size:18px;">Cloud-Native Microservices CRM</strong>
+        <span id="versionBadge" class="badge badge-v1">loading...</span>
+        <div class="muted" id="podInfo">Kubernetes + Dapr + RabbitMQ + Redis</div>
+      </div>
+      <div class="links">
+        <a href="http://localhost:13000" target="_blank">Grafana</a>
+        <a href="http://localhost:19090" target="_blank">Prometheus</a>
+        <a href="http://localhost:15672" target="_blank">RabbitMQ UI</a>
+        <a href="http://localhost:19411" target="_blank">Zipkin Tracing</a>
+      </div>
+    </header>
+
+    <div class="status-bar" id="statusBar"></div>
+
+    <div class="card" style="margin-bottom:16px;">
+      <h2>Reliability Metrics (MTTF / MTBF / MTTR &amp; Availability)</h2>
+      <div class="metrics-row">
+        <div class="metric-box"><div class="muted">MTTF</div><div class="metric-val" id="mMttf">--</div></div>
+        <div class="metric-box"><div class="muted">MTBF</div><div class="metric-val" id="mMtbf">--</div></div>
+        <div class="metric-box"><div class="muted">MTTR</div><div class="metric-val" id="mMttr">--</div></div>
+        <div class="metric-box"><div class="muted">Availability</div><div class="metric-val" id="mAvail">--</div></div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>1. Customers (Sync Dapr Invoke + Redis State)</h2>
+        <label>Name</label><input id="cName" placeholder="e.g. Amine Ben Salah" />
+        <label>Email</label><input id="cEmail" placeholder="e.g. amine@enit.tn" />
+        <label>Company</label><input id="cCompany" placeholder="e.g. CloudTN" />
+        <label>Segment</label>
+        <select id="cSegment"><option value="SMB">SMB</option><option value="Enterprise">Enterprise</option></select>
+        <button onclick="createCustomer()">Create Customer</button>
+        <div id="custAlert" class="alert"></div>
+        <div id="customersList"></div>
+      </div>
+
+      <div class="card">
+        <h2>2. Deals (Zoom Dapr: Sync vs. Async Link)</h2>
+        <label>Customer</label><select id="dCustomer"></select>
+        <label>Deal Title</label><input id="dTitle" placeholder="e.g. Annual Kubernetes Support" />
+        <label>Amount (USD)</label><input id="dAmount" type="number" value="15000" />
+        <label>Notification Link Mode (Dapr)</label>
+        <select id="dMode">
+          <option value="async">ASYNC — Dapr Pub/Sub (RabbitMQ, decoupled & resilient)</option>
+          <option value="sync">SYNC — Dapr Service Invocation (tightly coupled)</option>
+        </select>
+        <button onclick="createDeal()">Create Deal</button>
+        <div id="dealAlert" class="alert"></div>
+        <div id="dealsList"></div>
+      </div>
+
+      <div class="card">
+        <h2>3. Notifications Feed (Dapr Subscriber)</h2>
+        <div class="muted">Receives async events from RabbitMQ via Dapr Pub/Sub or sync calls via Dapr Invoke.</div>
+        <button onclick="refreshAll()">Refresh Live State</button>
+        <div id="notifAlert" class="alert"></div>
+        <div id="notifsList"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function showAlert(id, msg, ok) {
+      const el = document.getElementById(id);
+      el.className = 'alert ' + (ok ? 'alert-ok' : 'alert-err');
+      el.textContent = msg;
+      el.style.display = 'block';
+    }
+
+    async function refreshAll() {
+      try {
+        const info = await (await fetch('/api/info')).json();
+        const badge = document.getElementById('versionBadge');
+        badge.textContent = info.banner + ' (' + info.version + ')';
+        badge.className = 'badge ' + (info.version.startsWith('v2') ? 'badge-v2' : 'badge-v1');
+        document.getElementById('podInfo').textContent = 'Gateway Pod: ' + info.pod + ' | Kubernetes + Dapr + RabbitMQ + Redis';
+
+        const rel = info.reliability || {};
+        document.getElementById('mMttf').textContent = rel.incidents_measured ? rel.mttf_seconds.toFixed(2) + 's' : 'Run demo 05';
+        document.getElementById('mMtbf').textContent = rel.incidents_measured ? rel.mtbf_seconds.toFixed(2) + 's' : '--';
+        document.getElementById('mMttr').textContent = rel.incidents_measured ? rel.mttr_seconds.toFixed(2) + 's' : '--';
+        document.getElementById('mAvail').textContent = (rel.availability_percent ?? 100).toFixed(2) + '%';
+      } catch (e) {}
+
+      try {
+        const st = await (await fetch('/api/status')).json();
+        const bar = document.getElementById('statusBar');
+        bar.innerHTML = Object.entries(st.services).map(([name, s]) => `
+          <div class="svc-pill">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>${name}</strong>
+              <span class="badge ${s.up ? 'badge-up' : 'badge-down'}">${s.up ? 'UP' : 'DOWN'}</span>
+            </div>
+            <div class="muted" style="margin-top:4px;">${s.up ? `ver=${s.version} | ${s.latency_ms}ms | ${s.pod}` : (s.error || 'Unreachable')}</div>
+          </div>`).join('');
+      } catch (e) {}
+
+      try {
+        const res = await fetch('/api/customers');
+        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+        document.getElementById('customersList').innerHTML = data.customers.map(c => `
+          <div class="item">
+            <strong>${c.name}</strong> <span class="muted">(${c.company} • ${c.segment}${c.loyalty_tier ? ' • ' + c.loyalty_tier : ''})</span>
+            <div class="muted">id: ${c.id} | served by ${c.served_by_version} (${c.served_by_pod})</div>
+          </div>`).join('') || '<div class="muted" style="margin-top:10px;">No customers yet.</div>';
+
+        const sel = document.getElementById('dCustomer');
+        const prev = sel.value;
+        sel.innerHTML = data.customers.map(c => `<option value="${c.id}">${c.name} (${c.id})</option>`).join('');
+        if (prev) sel.value = prev;
+      } catch (e) {
+        document.getElementById('customersList').innerHTML = '<div class="muted" style="color:#f87171;margin-top:10px;">customer-service unavailable</div>';
+      }
+
+      try {
+        const res = await fetch('/api/deals');
+        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+        document.getElementById('dealsList').innerHTML = data.deals.map(d => `
+          <div class="item">
+            <strong>${d.title}</strong> — $${d.amount} <span class="badge badge-v1">${d.comm_mode.toUpperCase()}</span>
+            <div class="muted">Customer: ${d.customer_name} | ${d.notification_status}</div>
+          </div>`).join('') || '<div class="muted" style="margin-top:10px;">No deals yet.</div>';
+      } catch (e) {}
+
+      try {
+        const res = await fetch('/api/notifications');
+        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+        document.getElementById('notifAlert').style.display = 'none';
+        document.getElementById('notifsList').innerHTML = data.notifications.map(n => `
+          <div class="item">
+            <div>${n.message}</div>
+            <div class="muted">${n.delivered_at} | pod: ${n.handled_by_pod}</div>
+          </div>`).join('') || '<div class="muted" style="margin-top:10px;">No notifications yet.</div>';
+      } catch (e) {
+        showAlert('notifAlert', 'notification-service is currently DOWN — async deals are safely buffered in RabbitMQ!', false);
+      }
+    }
+
+    async function createCustomer() {
+      const payload = {
+        name: document.getElementById('cName').value || 'Sami Trabelsi',
+        email: document.getElementById('cEmail').value || 'sami@enit.tn',
+        company: document.getElementById('cCompany').value || 'ENIT Cloud',
+        segment: document.getElementById('cSegment').value,
+      };
+      const res = await fetch('/api/customers', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+      const data = await res.json();
+      if (res.ok) { showAlert('custAlert', 'Created customer ' + data.id + ' via Dapr Service Invocation', true); refreshAll(); }
+      else { showAlert('custAlert', 'Error ' + res.status + ': ' + (data.detail || JSON.stringify(data)), false); }
+    }
+
+    async function createDeal() {
+      const payload = {
+        customer_id: document.getElementById('dCustomer').value,
+        title: document.getElementById('dTitle').value || 'Cloud Migration Deal',
+        amount: Number(document.getElementById('dAmount').value || 12000),
+        comm_mode: document.getElementById('dMode').value,
+      };
+      const res = await fetch('/api/deals', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+      const data = await res.json();
+      if (res.ok) {
+        showAlert('dealAlert', `Deal ${data.id} created in ${data.total_latency_ms}ms (${data.notification_status})`, true);
+        refreshAll();
+      } else {
+        showAlert('dealAlert', `HTTP ${res.status}: ${data.detail || JSON.stringify(data)}`, false);
+      }
+    }
+
+    refreshAll();
+    setInterval(refreshAll, 5000);
+  </script>
+</body>
+</html>

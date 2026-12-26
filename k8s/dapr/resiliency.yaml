@@ -1,0 +1,44 @@
+# Dapr Resiliency Policy: Timeouts, Retries, and Circuit Breakers for Sync & Async links
+apiVersion: dapr.io/v1alpha1
+kind: Resiliency
+metadata:
+  name: crm-resiliency
+  namespace: crm
+spec:
+  policies:
+    timeouts:
+      syncTimeout: 3s
+      pubsubTimeout: 5s
+    retries:
+      syncRetry:
+        policy: constant
+        duration: 500ms
+        maxRetries: 2
+      pubsubRetry:
+        policy: exponential
+        maxInterval: 10s
+        maxRetries: 5
+    circuitBreakers:
+      downstreamCB:
+        maxRequests: 2
+        interval: 30s
+        timeout: 15s
+        trip: consecutiveFailures >= 3
+  targets:
+    apps:
+      customer-service:
+        timeout: syncTimeout
+        retry: syncRetry
+        circuitBreaker: downstreamCB
+      notification-service:
+        timeout: syncTimeout
+        retry: syncRetry
+        circuitBreaker: downstreamCB
+    components:
+      crm-pubsub:
+        outbound:
+          timeout: pubsubTimeout
+          retry: pubsubRetry
+        inbound:
+          timeout: pubsubTimeout
+          retry: pubsubRetry

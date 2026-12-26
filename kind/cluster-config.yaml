@@ -1,0 +1,29 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: crm-cloudnative
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      # CRM Gateway Web UI & API -> http://localhost:18080
+      - containerPort: 30080
+        hostPort: 18080
+        protocol: TCP
+      # Grafana Supervision Dashboard -> http://localhost:13000
+      - containerPort: 30030
+        hostPort: 13000
+        protocol: TCP
+      # Prometheus Metrics & Alerts -> http://localhost:19090
+      - containerPort: 30090
+        hostPort: 19090
+        protocol: TCP
+      # RabbitMQ Management UI (Dapr Pub/Sub queues) -> http://localhost:15672
+      - containerPort: 30672
+        hostPort: 15672
+        protocol: TCP
+      # Zipkin Distributed Tracing (Dapr Sync vs Async traces) -> http://localhost:19411
+      - containerPort: 30411
+        hostPort: 19411
+        protocol: TCP
+  # Optional worker nodes (uncomment if running standalone or with fs.inotify.max_user_instances >= 512):
+  # - role: worker
+  # - role: worker

@@ -1,0 +1,68 @@
+# Canary Deployment (Admin_déploiement.pdf):
+# Adds 1 replica of crm-gateway v2 sharing Service selector `app: crm-gateway` alongside stable v1 replicas.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: crm-gateway-canary
+  namespace: crm
+  labels:
+    app: crm-gateway
+    track: canary
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: crm-gateway
+      track: canary
+  template:
+    metadata:
+      labels:
+        app: crm-gateway
+        track: canary
+        tier: microservice
+        version: v2
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "crm-gateway-canary"
+        dapr.io/app-port: "8000"
+        dapr.io/config: "crm-dapr-config"
+        dapr.io/enable-metrics: "true"
+        dapr.io/metrics-port: "9090"
+        dapr.io/sidecar-cpu-request: "50m"
+        dapr.io/sidecar-memory-request: "64Mi"
+        dapr.io/sidecar-cpu-limit: "200m"
+        dapr.io/sidecar-memory-limit: "192Mi"
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+    spec:
+      serviceAccountName: crm-workload-sa
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: crm-gateway
+          image: crm-gateway:v2
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+              name: http
+          envFrom:
+            - configMapRef:
+                name: crm-config
+          env:
+            - name: APP_VERSION
+              value: "v2"
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "96Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 3

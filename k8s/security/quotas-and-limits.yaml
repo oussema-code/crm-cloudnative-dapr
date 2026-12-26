@@ -1,0 +1,29 @@
+# OSI Planification Pillar: Capacity planning sized to host machine (16 CPUs, 30 GiB RAM)
+# Reserves a bounded, predictable slice for the CRM namespace so scaling cannot starve the host.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: crm-capacity-quota
+  namespace: crm
+spec:
+  hard:
+    requests.cpu: "4"
+    requests.memory: "4Gi"
+    limits.cpu: "8"
+    limits.memory: "8Gi"
+    pods: "35"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: crm-container-defaults
+  namespace: crm
+spec:
+  limits:
+    - type: Container
+      default:
+        cpu: "250m"
+        memory: "256Mi"
+      defaultRequest:
+        cpu: "50m"
+        memory: "64Mi"

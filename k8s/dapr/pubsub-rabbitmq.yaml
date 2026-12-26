@@ -1,0 +1,34 @@
+# Dapr Pub/Sub Component backed by local RabbitMQ (durable queues for async resilience)
+apiVersion: dapr.io/v1alpha1
+kind: Component
+metadata:
+  name: crm-pubsub
+  namespace: crm
+spec:
+  type: pubsub.rabbitmq
+  version: v1
+  metadata:
+    - name: connectionString
+      secretKeyRef:
+        name: crm-infra-secrets
+        key: rabbitmq-url
+    - name: protocol
+      value: "amqp"
+    - name: durable
+      value: "true"
+    - name: deletedWhenUnused
+      value: "false"
+    - name: autoAck
+      value: "false"
+    - name: deliveryMode
+      value: "2"
+    - name: requeueInFailure
+      value: "true"
+    - name: prefetchCount
+      value: "1"
+    - name: reconnectWait
+      value: "5"
+    - name: consumerID
+      value: "notification-service-group"
+auth:
+  secretStore: kubernetes

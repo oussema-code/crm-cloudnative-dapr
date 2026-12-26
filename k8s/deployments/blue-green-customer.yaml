@@ -1,0 +1,137 @@
+# Blue-Green Deployment (Admin_déploiement.pdf):
+# Runs two identical environments (blue=v1, green=v2) and switches traffic instantaneously via Service selector.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: customer-service-blue
+  namespace: crm
+  labels:
+    app: customer-bg
+    slot: blue
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: customer-bg
+      slot: blue
+  template:
+    metadata:
+      labels:
+        app: customer-bg
+        slot: blue
+        tier: microservice
+        version: v1
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "customer-service-blue"
+        dapr.io/app-port: "8001"
+        dapr.io/config: "crm-dapr-config"
+        dapr.io/sidecar-cpu-request: "50m"
+        dapr.io/sidecar-memory-request: "64Mi"
+        dapr.io/sidecar-cpu-limit: "200m"
+        dapr.io/sidecar-memory-limit: "192Mi"
+    spec:
+      serviceAccountName: crm-workload-sa
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: customer-service
+          image: crm-customer-service:v1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8001
+          envFrom:
+            - configMapRef:
+                name: crm-config
+          env:
+            - name: APP_VERSION
+              value: "v1-blue"
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "96Mi"
+            limits:
+              cpu: "200m"
+              memory: "192Mi"
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8001
+            initialDelaySeconds: 5
+            periodSeconds: 3
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: customer-service-green
+  namespace: crm
+  labels:
+    app: customer-bg
+    slot: green
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: customer-bg
+      slot: green
+  template:
+    metadata:
+      labels:
+        app: customer-bg
+        slot: green
+        tier: microservice
+        version: v2
+      annotations:
+        dapr.io/enabled: "true"
+        dapr.io/app-id: "customer-service-green"
+        dapr.io/app-port: "8001"
+        dapr.io/config: "crm-dapr-config"
+        dapr.io/sidecar-cpu-request: "50m"
+        dapr.io/sidecar-memory-request: "64Mi"
+        dapr.io/sidecar-cpu-limit: "200m"
+        dapr.io/sidecar-memory-limit: "192Mi"
+    spec:
+      serviceAccountName: crm-workload-sa
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: customer-service
+          image: crm-customer-service:v2
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8001
+          envFrom:
+            - configMapRef:
+                name: crm-config
+          env:
+            - name: APP_VERSION
+              value: "v2-green"
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "96Mi"
+            limits:
+              cpu: "200m"
+              memory: "192Mi"
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8001
+            initialDelaySeconds: 5
+            periodSeconds: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: customer-bg-svc
+  namespace: crm
+spec:
+  selector:
+    app: customer-bg
+    slot: blue
+  ports:
+    - name: http
+      port: 8001
+      targetPort: 8001

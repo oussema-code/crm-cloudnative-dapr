@@ -1,0 +1,41 @@
+# OSI Security Pillar: Least-privilege RBAC for CRM workloads and read-only operator audit
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: crm-workload-sa
+  namespace: crm
+# Token needed by Dapr Sentry for SPIFFE mTLS identity; no K8s API RoleBindings granted (zero API privilege)
+automountServiceAccountToken: true
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: crm-auditor-sa
+  namespace: crm
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: crm-readonly-role
+  namespace: crm
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "services", "configmaps"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: crm-auditor-readonly-binding
+  namespace: crm
+subjects:
+  - kind: ServiceAccount
+    name: crm-auditor-sa
+    namespace: crm
+roleRef:
+  kind: Role
+  name: crm-readonly-role
+  apiGroup: rbac.authorization.k8s.io
