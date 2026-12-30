@@ -5,3 +5,7 @@ __pycache__/
 *.log
 .DS_Store
 /tmp/
+.playwright-mcp/
+ENIT TIC Report Template.zip
+report/
+docs/media/demo_crm_cloudnative_dapr.mp4
